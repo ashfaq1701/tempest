@@ -359,21 +359,23 @@ TYPED_TEST(CutoffWalkTest, CutoffBelowAllProducesEmptyWalks) {
 }
 
 TYPED_TEST(CutoffWalkTest, CutoffAboveAllEqualsUnbounded) {
-    auto t = this->trw(/*is_directed=*/true);
     const std::vector<int> seeds = {109, 41, 15, 7};
     const std::vector<int64_t> cutoffs(seeds.size(), this->ts_max + 1);
 
     // A cutoff above every edge excludes nothing. The selector tests already
     // prove "cutoff above max is a no-op" deterministically on both backends;
     // here we check it end-to-end. The GPU path (Philox seeded by global_seed)
-    // is reproducible across calls, so the bounded-above walks must match the
-    // unbounded walks bit-for-bit. The CPU rand source is seeded per call
-    // (non-deterministic), so there we only assert the run stays productive.
+    // replays the same draws on a fresh instance with the same seed, so the
+    // bounded-above walks must match the unbounded walks bit-for-bit. The CPU
+    // rand source is seeded per call (non-deterministic), so there we only
+    // assert the run stays productive.
     for (const auto dir : {WalkDirection::Backward_In_Time, WalkDirection::Forward_In_Time}) {
         for (const auto klt : {KernelLaunchType::NODE_GROUPED, KernelLaunchType::FULL_WALK}) {
-            const auto bounded = this->run(*t, seeds, cutoffs, dir, RandomPickerType::ExponentialIndex, klt);
+            const auto bounded = this->run(*this->trw(/*is_directed=*/true), seeds, cutoffs,
+                dir, RandomPickerType::ExponentialIndex, klt);
             if constexpr (TypeParam::value) {
-                const auto unbounded = this->run(*t, seeds, {}, dir, RandomPickerType::ExponentialIndex, klt);
+                const auto unbounded = this->run(*this->trw(/*is_directed=*/true), seeds, {},
+                    dir, RandomPickerType::ExponentialIndex, klt);
                 expect_walks_bit_identical(bounded, unbounded);
             } else {
                 EXPECT_GT(total_real_hops(bounded), seeds.size());
