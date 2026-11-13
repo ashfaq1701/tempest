@@ -126,6 +126,12 @@ std::vector<int64_t> Tempest::get_node_participation_counts(
     return impl_->get_node_participation_counts(nodes, n, cutoff_times, direction);
 }
 
+std::vector<int64_t> Tempest::get_pair_co_occurrence_counts(
+    const int* us, const int* vs, const size_t n, const int64_t* cutoff_times,
+    const WalkDirection direction) const {
+    return impl_->get_pair_co_occurrence_counts(us, vs, n, cutoff_times, direction);
+}
+
 std::vector<std::tuple<int, int, int64_t>> Tempest::get_edges() const {
     const auto edges = impl_->get_edges();
     std::vector<std::tuple<int, int, int64_t>> out;

@@ -288,3 +288,73 @@ TYPED_TEST(NodeEdgeIndexTest, NodeParticipationCounts) {
         nodes.data(), nodes.size(), nullptr, WalkDirection::Backward_In_Time);
     EXPECT_EQ(counts_in[1], 2);
 }
+
+TYPED_TEST(NodeEdgeIndexTest, PairCoOccurrenceCounts) {
+    auto local = this->make_simple_directed_graph();
+    const std::vector<int> us = {10, 10, 20, 20, 30, 10};
+    const std::vector<int> vs = {20, 30, 10, 30, 10, 999};   // 999 = inactive
+
+    // No cutoff -> #edges u->v.
+    auto counts = local.get_pair_co_occurrence_counts(
+        us.data(), vs.data(), us.size(), /*cutoff_times=*/nullptr, WalkDirection::Forward_In_Time);
+    ASSERT_EQ(counts.size(), us.size());
+    EXPECT_EQ(counts[0], 2);   // 10->20 @{100,200} (scans 20's inbound: fewer edges)
+    EXPECT_EQ(counts[1], 1);   // 10->30 @100
+    EXPECT_EQ(counts[2], 1);   // 20->10 @300
+    EXPECT_EQ(counts[3], 1);   // 20->30 @300
+    EXPECT_EQ(counts[4], 0);   // 30->10: none
+    EXPECT_EQ(counts[5], 0);   // inactive partner
+
+    // Per-pair EXCLUSIVE cutoffs.
+    const std::vector<int64_t> cutoffs = {200, 300, 300, 1000, 1000, 1000};
+    counts = local.get_pair_co_occurrence_counts(
+        us.data(), vs.data(), us.size(), cutoffs.data(), WalkDirection::Forward_In_Time);
+    EXPECT_EQ(counts[0], 1);   // 10->20, t < 200 -> @100 only
+    EXPECT_EQ(counts[1], 1);   // 10->30, t < 300 -> @100
+    EXPECT_EQ(counts[2], 0);   // 20->10, t < 300 -> none
+    EXPECT_EQ(counts[3], 1);   // 20->30, t < 1000 -> @300
+
+    // Cutoff at/below the earliest edge -> none.
+    const std::vector<int64_t> tight = {100, 100, 100, 100, 100, 100};
+    counts = local.get_pair_co_occurrence_counts(
+        us.data(), vs.data(), us.size(), tight.data(), WalkDirection::Forward_In_Time);
+    EXPECT_EQ(counts[0], 0);   // 10->20, t < 100 -> none
+
+    // Backward counts v->u.
+    const auto counts_in = local.get_pair_co_occurrence_counts(
+        us.data(), vs.data(), us.size(), nullptr, WalkDirection::Backward_In_Time);
+    EXPECT_EQ(counts_in[0], 1);   // 20->10 @300
+    EXPECT_EQ(counts_in[1], 0);   // 30->10: none
+    EXPECT_EQ(counts_in[2], 2);   // 10->20 @{100,200}
+    EXPECT_EQ(counts_in[4], 1);   // 10->30 @100
+}
+
+// Undirected graph: 100-200@1000, 100-300@1000, 100-200@2000, 200-300@3000.
+TYPED_TEST(NodeEdgeIndexTest, PairCoOccurrenceCountsUndirected) {
+    auto local = this->make_simple_undirected_graph();
+    const std::vector<int> us = {100, 200, 100, 200, 100};
+    const std::vector<int> vs = {200, 100, 300, 300, 999};
+
+    // No cutoff -> #edges either way; symmetric in (u, v).
+    const auto counts = local.get_pair_co_occurrence_counts(
+        us.data(), vs.data(), us.size(), /*cutoff_times=*/nullptr, WalkDirection::Forward_In_Time);
+    ASSERT_EQ(counts.size(), us.size());
+    EXPECT_EQ(counts[0], 2);   // 100-200 @{1000,2000}
+    EXPECT_EQ(counts[1], 2);   // 200-100: same pair
+    EXPECT_EQ(counts[2], 1);   // 100-300 @1000
+    EXPECT_EQ(counts[3], 1);   // 200-300 @3000
+    EXPECT_EQ(counts[4], 0);   // inactive partner
+
+    const std::vector<int64_t> cutoffs = {2000, 3000, 1000, 3000, 3000};
+    const auto cut = local.get_pair_co_occurrence_counts(
+        us.data(), vs.data(), us.size(), cutoffs.data(), WalkDirection::Forward_In_Time);
+    EXPECT_EQ(cut[0], 1);   // t < 2000 -> @1000 only
+    EXPECT_EQ(cut[1], 2);   // t < 3000 -> both
+    EXPECT_EQ(cut[2], 0);   // t < 1000 -> none
+    EXPECT_EQ(cut[3], 0);   // t < 3000 -> none
+
+    // Direction is irrelevant when undirected.
+    const auto counts_back = local.get_pair_co_occurrence_counts(
+        us.data(), vs.data(), us.size(), nullptr, WalkDirection::Backward_In_Time);
+    EXPECT_EQ(counts_back, counts);
+}

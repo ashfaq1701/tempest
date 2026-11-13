@@ -228,6 +228,30 @@ Classes
         Returns:
             np.ndarray: 1D int64 array of counts, len == len(nodes).
 
+    `get_pair_co_occurrence_counts(...)`
+    :   get_pair_co_occurrence_counts(self: _tempest.Tempest, us: typing.Annotated[numpy.typing.ArrayLike, numpy.int32], vs: typing.Annotated[numpy.typing.ArrayLike, numpy.int32], cutoff_times: typing.Annotated[numpy.typing.ArrayLike, numpy.int64] | None = None, direction: str = 'Forward_In_Time') -> numpy.typing.NDArray[numpy.int64]
+        
+        
+        Number of edges between each queried pair (u, v), strictly before its cutoff.
+        
+        For each pair, counts the edges u->v with t_edge < cutoff (all history when
+        cutoff_times is None). 0 when there is no such edge. O(log G_u + log G_v +
+        min(D_u, D_v)) per pair: the cutoff is a binary search over the sorted
+        timestamp-group CSR, then the endpoint with fewer edges before the cutoff
+        is scanned; parallel (thrust on GPU, OpenMP on CPU).
+        
+        Args:
+            us (np.ndarray): 1D int32 array of first endpoints.
+            vs (np.ndarray): 1D int32 array of second endpoints (same length as us).
+            cutoff_times (np.ndarray, optional): 1D int64 array, one EXCLUSIVE
+                cutoff per pair (same length as us). None => whole history.
+            direction (str, optional): "Forward_In_Time" (default) counts edges
+                u->v, "Backward_In_Time" edges v->u; undirected graphs count edges
+                between u and v either way.
+        
+        Returns:
+            np.ndarray: 1D int64 array of counts, len == len(us).
+
     `get_random_walks_and_times(...)`
     :   get_random_walks_and_times(self: _tempest.Tempest, max_walk_len: typing.SupportsInt | typing.SupportsIndex, walk_bias: str, num_walks_total: typing.SupportsInt | typing.SupportsIndex, initial_edge_bias: str | None = None, walk_direction: str = 'Forward_In_Time', kernel_launch_type: str = 'NODE_GROUPED') -> tuple[numpy.typing.NDArray[numpy.int32], numpy.typing.NDArray[numpy.int64], numpy.typing.NDArray[numpy.uint64], object]
         

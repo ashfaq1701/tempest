@@ -108,6 +108,9 @@ public:
     [[nodiscard]] std::vector<int64_t> get_node_participation_counts(
         const int* nodes, size_t n, const int64_t* cutoff_times,
         WalkDirection direction = WalkDirection::Forward_In_Time) const;
+    [[nodiscard]] std::vector<int64_t> get_pair_co_occurrence_counts(
+        const int* us, const int* vs, size_t n, const int64_t* cutoff_times,
+        WalkDirection direction = WalkDirection::Forward_In_Time) const;
     [[nodiscard]] std::vector<std::tuple<int, int, int64_t>> get_edges() const;
     [[nodiscard]] bool   get_is_directed() const;
     void clear() const;

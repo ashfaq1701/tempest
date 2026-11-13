@@ -963,6 +963,74 @@ PYBIND11_MODULE(_tempest, m)
              py::arg("cutoff_times") = py::none(),
              py::arg("direction") = "Forward_In_Time")
 
+        .def("get_pair_co_occurrence_counts", [](const Tempest& tw,
+                              const py::array_t<int, py::array::c_style | py::array::forcecast>& us,
+                              const py::array_t<int, py::array::c_style | py::array::forcecast>& vs,
+                              const std::optional<py::array_t<int64_t, py::array::c_style | py::array::forcecast>>& cutoff_times,
+                              const std::string& direction)
+             {
+                 const py::buffer_info us_info = us.request();
+                 const py::buffer_info vs_info = vs.request();
+                 if (us_info.ndim != 1 || vs_info.ndim != 1) {
+                     throw std::runtime_error("us and vs must be 1D int32 arrays");
+                 }
+                 if (us_info.shape[0] != vs_info.shape[0]) {
+                     throw std::runtime_error("us and vs must have the same length");
+                 }
+                 const auto* us_ptr = static_cast<const int*>(us_info.ptr);
+                 const auto* vs_ptr = static_cast<const int*>(vs_info.ptr);
+                 const auto num_pairs = static_cast<size_t>(us_info.shape[0]);
+
+                 const int64_t* cutoff_ptr = nullptr;
+                 py::buffer_info cutoff_info;
+                 if (cutoff_times.has_value()) {
+                     cutoff_info = cutoff_times->request();
+                     if (cutoff_info.ndim != 1) {
+                         throw std::runtime_error("cutoff_times must be a 1D int64 array");
+                     }
+                     if (static_cast<size_t>(cutoff_info.shape[0]) != num_pairs) {
+                         throw std::runtime_error("cutoff_times must have the same length as us");
+                     }
+                     cutoff_ptr = static_cast<const int64_t*>(cutoff_info.ptr);
+                 }
+
+                 const WalkDirection direction_enum = walk_direction_from_string(direction);
+                 const std::vector<int64_t> out = tw.get_pair_co_occurrence_counts(
+                     us_ptr, vs_ptr, num_pairs, cutoff_ptr, direction_enum);
+
+                 py::array_t<int64_t> result(static_cast<ssize_t>(out.size()));
+                 if (!out.empty()) {
+                     std::copy_n(out.data(), out.size(),
+                                 static_cast<int64_t*>(result.request().ptr));
+                 }
+                 return result;
+             },
+             R"(
+             Number of edges between each queried pair (u, v), strictly before its cutoff.
+
+             For each pair, counts the edges u->v with t_edge < cutoff (all history when
+             cutoff_times is None). 0 when there is no such edge. O(log G_u + log G_v +
+             min(D_u, D_v)) per pair: the cutoff is a binary search over the sorted
+             timestamp-group CSR, then the endpoint with fewer edges before the cutoff
+             is scanned; parallel (thrust on GPU, OpenMP on CPU).
+
+             Args:
+                 us (np.ndarray): 1D int32 array of first endpoints.
+                 vs (np.ndarray): 1D int32 array of second endpoints (same length as us).
+                 cutoff_times (np.ndarray, optional): 1D int64 array, one EXCLUSIVE
+                     cutoff per pair (same length as us). None => whole history.
+                 direction (str, optional): "Forward_In_Time" (default) counts edges
+                     u->v, "Backward_In_Time" edges v->u; undirected graphs count edges
+                     between u and v either way.
+
+             Returns:
+                 np.ndarray: 1D int64 array of counts, len == len(us).
+             )",
+             py::arg("us"),
+             py::arg("vs"),
+             py::arg("cutoff_times") = py::none(),
+             py::arg("direction") = "Forward_In_Time")
+
         .def("clear", &Tempest::clear,
              R"(
             Clears and reinitiates the underlying graph.

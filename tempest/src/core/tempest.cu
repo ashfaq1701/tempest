@@ -382,8 +382,8 @@ HOST std::vector<int64_t> tempest::get_node_degrees(
     return temporal_graph::get_node_degrees(trw->data(), nodes, n, forward);
 }
 
-// ── Per-node cutoff-bounded queries: latest timestamp + participation count ──
-// Both run one per-node lambda over the node array (OpenMP on CPU, thrust on GPU),
+// ── Cutoff-bounded queries: latest event, participation count, pair co-occurrence count ──
+// Each runs one per-query lambda over the query array (OpenMP on CPU, thrust on GPU),
 // reusing the temporal_graph:: per-node helpers over the timestamp-group CSR.
 HOST std::pair<std::vector<int64_t>, std::vector<int64_t>> tempest::get_latest_events_for_nodes_std(
     const core::Tempest* trw, const int* nodes, const size_t n,
@@ -417,6 +417,23 @@ HOST std::vector<int64_t> tempest::get_node_participation_counts_std(
         const int64_t cutoff = cutoff_times ? cutoff_times[i] : NO_WALK_CUTOFF;
         result[i] = temporal_graph::participation_count_for_node(
             view, nodes[i], cutoff, forward, is_directed);
+    }
+    return result;
+}
+
+HOST std::vector<int64_t> tempest::get_pair_co_occurrence_counts_std(
+    const core::Tempest* trw, const int* us, const int* vs, const size_t n,
+    const int64_t* cutoff_times, const WalkDirection direction) {
+    std::vector<int64_t> result(n);
+    if (n == 0) return result;
+    const TemporalGraphView view = make_temporal_graph_view(trw->data());
+    const bool forward = direction == WalkDirection::Forward_In_Time;
+    const bool is_directed = trw->is_directed();
+    #pragma omp parallel for
+    for (size_t i = 0; i < n; ++i) {
+        const int64_t cutoff = cutoff_times ? cutoff_times[i] : NO_WALK_CUTOFF;
+        result[i] = temporal_graph::pair_count_before_cutoff(
+            view, us[i], vs[i], cutoff, forward, is_directed);
     }
     return result;
 }
@@ -512,6 +529,54 @@ HOST std::vector<int64_t> tempest::get_node_participation_counts_cuda(
                 view, d_nodes_ptr[i], cutoff, forward, is_directed);
         });
     CUDA_KERNEL_CHECK("After thrust transform in get_node_participation_counts_cuda");
+
+    CUDA_CHECK_AND_CLEAR(cudaMemcpy(
+        result.data(), d_out.data(), n * sizeof(int64_t), cudaMemcpyDeviceToHost));
+    return result;
+}
+
+HOST std::vector<int64_t> tempest::get_pair_co_occurrence_counts_cuda(
+    const core::Tempest* trw, const int* us, const int* vs, const size_t n,
+    const int64_t* cutoff_times, const WalkDirection direction) {
+    std::vector<int64_t> result(n);
+    if (n == 0) return result;
+    const TemporalGraphView view = make_temporal_graph_view(trw->data());
+    const bool forward = direction == WalkDirection::Forward_In_Time;
+    const bool is_directed = trw->is_directed();
+
+    Buffer<int> d_us(true), d_vs(true);
+    d_us.resize(n);
+    d_vs.resize(n);
+    CUDA_CHECK_AND_CLEAR(cudaMemcpy(
+        d_us.data(), us, n * sizeof(int), cudaMemcpyHostToDevice));
+    CUDA_CHECK_AND_CLEAR(cudaMemcpy(
+        d_vs.data(), vs, n * sizeof(int), cudaMemcpyHostToDevice));
+
+    Buffer<int64_t> d_cutoffs(true);
+    const int64_t* d_cutoffs_ptr = nullptr;
+    if (cutoff_times != nullptr) {
+        d_cutoffs.resize(n);
+        CUDA_CHECK_AND_CLEAR(cudaMemcpy(
+            d_cutoffs.data(), cutoff_times, n * sizeof(int64_t), cudaMemcpyHostToDevice));
+        d_cutoffs_ptr = d_cutoffs.data();
+    }
+
+    Buffer<int64_t> d_out(true);
+    d_out.resize(n);
+    const int* d_us_ptr = d_us.data();
+    const int* d_vs_ptr = d_vs.data();
+
+    thrust::transform(
+        DEVICE_EXECUTION_POLICY,
+        thrust::counting_iterator<size_t>(0),
+        thrust::counting_iterator<size_t>(n),
+        thrust::device_ptr<int64_t>(d_out.data()),
+        [view, d_us_ptr, d_vs_ptr, d_cutoffs_ptr, forward, is_directed] __device__ (const size_t i) -> int64_t {
+            const int64_t cutoff = d_cutoffs_ptr ? d_cutoffs_ptr[i] : NO_WALK_CUTOFF;
+            return temporal_graph::pair_count_before_cutoff(
+                view, d_us_ptr[i], d_vs_ptr[i], cutoff, forward, is_directed);
+        });
+    CUDA_KERNEL_CHECK("After thrust transform in get_pair_co_occurrence_counts_cuda");
 
     CUDA_CHECK_AND_CLEAR(cudaMemcpy(
         result.data(), d_out.data(), n * sizeof(int64_t), cudaMemcpyDeviceToHost));
@@ -1288,6 +1353,18 @@ std::vector<int64_t> core::Tempest::get_node_participation_counts(
     }
 #endif
     return tempest::get_node_participation_counts_std(this, nodes, n, cutoff_times, direction);
+}
+
+std::vector<int64_t> core::Tempest::get_pair_co_occurrence_counts(
+    const int* us, const int* vs, const size_t n, const int64_t* cutoff_times,
+    const WalkDirection direction) const {
+#ifdef HAS_CUDA
+    CudaDeviceGuard _g(data_.use_gpu ? cuda_device_id_ : -1);
+    if (data_.use_gpu) {
+        return tempest::get_pair_co_occurrence_counts_cuda(this, us, vs, n, cutoff_times, direction);
+    }
+#endif
+    return tempest::get_pair_co_occurrence_counts_std(this, us, vs, n, cutoff_times, direction);
 }
 std::vector<Edge> core::Tempest::get_edges() const {
 #ifdef HAS_CUDA

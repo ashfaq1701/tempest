@@ -164,6 +164,10 @@ public:
     std::vector<int64_t> get_node_participation_counts(
         const int* nodes, size_t n, const int64_t* cutoff_times,
         WalkDirection direction = WalkDirection::Forward_In_Time) const;
+    // Per-pair #edges between us[i] and vs[i] strictly before the cutoff (u->v forward, v->u backward).
+    std::vector<int64_t> get_pair_co_occurrence_counts(
+        const int* us, const int* vs, size_t n, const int64_t* cutoff_times,
+        WalkDirection direction = WalkDirection::Forward_In_Time) const;
 
     std::vector<Edge> get_edges() const;
     bool get_is_directed() const { return data_.is_directed; }
@@ -210,12 +214,18 @@ namespace tempest {
     HOST std::vector<int64_t> get_node_participation_counts_std(
         const core::Tempest* trw, const int* nodes, size_t n,
         const int64_t* cutoff_times, WalkDirection direction);
+    HOST std::vector<int64_t> get_pair_co_occurrence_counts_std(
+        const core::Tempest* trw, const int* us, const int* vs, size_t n,
+        const int64_t* cutoff_times, WalkDirection direction);
     #ifdef HAS_CUDA
     HOST std::pair<std::vector<int64_t>, std::vector<int64_t>> get_latest_events_for_nodes_cuda(
         const core::Tempest* trw, const int* nodes, size_t n,
         const int64_t* cutoff_times, WalkDirection direction);
     HOST std::vector<int64_t> get_node_participation_counts_cuda(
         const core::Tempest* trw, const int* nodes, size_t n,
+        const int64_t* cutoff_times, WalkDirection direction);
+    HOST std::vector<int64_t> get_pair_co_occurrence_counts_cuda(
+        const core::Tempest* trw, const int* us, const int* vs, size_t n,
         const int64_t* cutoff_times, WalkDirection direction);
     #endif
 

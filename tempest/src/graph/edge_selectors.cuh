@@ -120,7 +120,7 @@ namespace temporal_graph {
     }
 
     // ── Per-node cutoff-bounded queries (start-hop semantics) ─────────────────
-    // Both queries below reuse filter_valid_groups_by_timestamp_slice with
+    // The queries below reuse filter_valid_groups_by_timestamp_slice with
     // timestamp == -1, so ONLY the cutoff branch runs and the directional (Forward)
     // template param is irrelevant — the "latest group strictly before cutoff" is
     // out_valid_end - 1. cutoff == NO_WALK_CUTOFF means the whole history. The
@@ -190,23 +190,58 @@ namespace temporal_graph {
         return {static_cast<int64_t>(partner), view.timestamps[edge_idx]};
     }
 
-    // Number of edges node_id participates in strictly before cutoff (0 if none).
-    HOST DEVICE inline int64_t participation_count_for_node(
+    // node_id's edge slots [begin, end) strictly before cutoff, in sorted_indices; empty if none.
+    struct EdgeSlotRange {
+        const size_t* sorted_indices;   // slot -> global edge idx; nullptr when empty
+        size_t        begin;
+        size_t        end;
+    };
+
+    HOST DEVICE inline EdgeSlotRange edge_slots_before_cutoff(
         const TemporalGraphView& view, const int node_id, const int64_t cutoff,
         const bool forward, const bool is_directed) {
         const NodeGroupSlice s = select_node_group_slice(view, node_id, forward, is_directed);
-        if (!s.valid) return 0;
+        if (!s.valid) return {nullptr, 0, 0};
         int valid_begin = 0, valid_end = s.G;
         filter_valid_groups_by_timestamp_slice<true>(
             s.group_offsets + s.group_begin, /*first_ts=*/nullptr,
             s.sorted_indices, view.timestamps,
             s.G, /*timestamp=*/-1, cutoff, valid_begin, valid_end);
-        if (valid_end <= 0) return 0;
+        if (valid_end <= 0) return {nullptr, 0, 0};
         const size_t edge_begin = s.edge_offsets[node_id];               // node's first edge slot
         const size_t edge_end = (valid_end == s.G)                       // last valid group's edge-end:
             ? s.edge_offsets[node_id + 1]                                //   full history -> degree-CSR end
             : s.group_offsets[s.group_begin + static_cast<size_t>(valid_end)];  // else next group's start
-        return static_cast<int64_t>(edge_end - edge_begin);
+        return {s.sorted_indices, edge_begin, edge_end};
+    }
+
+    // Number of edges node_id participates in strictly before cutoff (0 if none).
+    HOST DEVICE inline int64_t participation_count_for_node(
+        const TemporalGraphView& view, const int node_id, const int64_t cutoff,
+        const bool forward, const bool is_directed) {
+        const EdgeSlotRange r = edge_slots_before_cutoff(view, node_id, cutoff, forward, is_directed);
+        return static_cast<int64_t>(r.end - r.begin);
+    }
+
+    // Number of edges between u and v strictly before cutoff: u->v when forward, v->u when
+    // backward, either way when undirected. Scans the endpoint with fewer edges before cutoff.
+    HOST DEVICE inline int64_t pair_count_before_cutoff(
+        const TemporalGraphView& view, const int u, const int v, const int64_t cutoff,
+        const bool forward, const bool is_directed) {
+        const EdgeSlotRange ru = edge_slots_before_cutoff(view, u, cutoff, forward, is_directed);
+        const EdgeSlotRange rv = edge_slots_before_cutoff(view, v, cutoff, !forward, is_directed);
+        const bool scan_u = (ru.end - ru.begin) <= (rv.end - rv.begin);
+        const EdgeSlotRange r = scan_u ? ru : rv;
+        const int self = scan_u ? u : v;
+        const int other = scan_u ? v : u;
+        int64_t count = 0;
+        for (size_t slot = r.begin; slot < r.end; ++slot) {
+            const size_t edge_idx = r.sorted_indices[slot];
+            const int partner = (view.sources[edge_idx] == self)
+                ? view.targets[edge_idx] : view.sources[edge_idx];
+            count += (partner == other);
+        }
+        return count;
     }
 
     // returns the picked group's local index in [0, G), or -1.
