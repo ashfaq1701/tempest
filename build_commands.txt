@@ -19,10 +19,8 @@ twine upload dist/*
 # On Windows after autowheel repair
 twine upload wheelhouse/*
 
-#Doc generation command
-doxygen
-python -m pdoc _tempest -o docs --force
-
+# Documentation (output in docs/_build/html)
+./docs/build.sh
 
 # Nsight Compute
 sudo /usr/local/cuda/bin/ncu --export report-ncp.rep cmake-build-debug/bin/test_run_tempest_2 data/sx-stackoverflow.csv

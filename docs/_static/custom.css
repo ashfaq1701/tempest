@@ -1,0 +1,4 @@
+html[data-theme="light"] { --pst-color-primary: #0b6e75; --pst-color-secondary: #b4540a; }
+html[data-theme="dark"]  { --pst-color-primary: #4fc3cb; --pst-color-secondary: #f0a15e; }
+/* Wrap long method names and signatures instead of clipping them. */
+dt.sig, h1 { overflow-wrap: anywhere; }

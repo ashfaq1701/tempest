@@ -138,20 +138,24 @@ libraries that the wheel links against:
 ### CPU-only — source build
 
 Machines without a GPU (or without a driver) should build from
-source; the CMake config detects the absence of `nvcc` and compiles
-a CPU-only extension:
+source, inside an activated virtual environment:
 
 ```sh
-pip install --no-binary tempest-rw tempest-rw
+CMAKE_ARGS="-DHAS_CUDA=OFF" pip install git+https://github.com/ashfaq1701/tempest.git
 ```
 
-You'll need a C++17 compiler, CMake, and OpenMP/TBB installed
-(via `vcpkg` — see the Dependencies section above).
+You'll need a C++17 compiler with OpenMP, plus TBB (`libtbb-dev` on
+Ubuntu and Debian, `brew install llvm tbb` on macOS).
 
 ## 📖 Documentation
 
-📌 **[C++ Documentation →](https://htmlpreview.github.io/?https://github.com/ashfaq1701/tempest/blob/master/docs/html/Tempest_8cuh_source.html)**<br>
-📌 **[Python Interface Documentation →](docs/_tempest.md)**
+**[ashfaq1701.github.io/tempest](https://ashfaq1701.github.io/tempest/)** – getting started, user guide, examples and API reference.
+
+After adding a method or changing a signature, regenerate everything with:
+
+```sh
+./docs/build.sh
+```
 
 ---
 
