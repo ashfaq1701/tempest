@@ -14,7 +14,7 @@ CUDA toolkit.
 :::
 
 :::{tab-item} CPU only
-Build from source, inside an activated virtual environment:
+Build from source:
 
 ```sh
 sudo apt install build-essential git libtbb-dev python3-dev

@@ -77,8 +77,10 @@ PYBIND11_MODULE(_tempest, m)
                      enable_temporal_node2vec.value_or(false),
                      timescale_bound.value_or(DEFAULT_TIMESCALE_BOUND),
 
-                     temporal_node2vec_p.value_or(DEFAULT_NODE2VEC_P),
-                     temporal_node2vec_q.value_or(DEFAULT_NODE2VEC_Q),
+                     resolve_temporal_node2vec_parameter(
+                         temporal_node2vec_p, DEFAULT_NODE2VEC_P, "temporal_node2vec_p"),
+                     resolve_temporal_node2vec_parameter(
+                         temporal_node2vec_q, DEFAULT_NODE2VEC_Q, "temporal_node2vec_q"),
 
                      walk_padding_value.value_or(EMPTY_NODE_VALUE),
                      global_seed.value_or(EMPTY_GLOBAL_SEED),
@@ -96,8 +98,7 @@ PYBIND11_MODULE(_tempest, m)
                      batch, edges with timestamp <= latest_time - max_time_capacity are removed.
                      Use -1 to keep all edges. Defaults to -1.
                  enable_weight_computation (bool, optional): Precompute the weights that the
-                     "ExponentialWeight" bias needs. Without it, that bias returns empty walks.
-                     Defaults to False.
+                     "ExponentialWeight" bias needs. Defaults to False.
                  enable_temporal_node2vec (bool, optional): Prepare the graph for the
                      "TemporalNode2Vec" bias. Also enables weight computation. Defaults to False.
                  timescale_bound (float, optional): If positive, time differences are rescaled so
@@ -199,12 +200,12 @@ PYBIND11_MODULE(_tempest, m)
                 or 2D with shape [num_edges, feature_dim].
 
         Raises:
+            ValueError: If a node ID is negative.
             RuntimeError: If arrays have invalid dimensions, different edge lengths,
                 or edge_features has an invalid total size.
 
         Note:
-            Node IDs must be non-negative; they are not validated. NumPy arrays are faster
-            than Python lists for large batches.
+            NumPy arrays are faster than Python lists for large batches.
         )",
         py::arg("sources"),
         py::arg("targets"),
@@ -257,6 +258,7 @@ PYBIND11_MODULE(_tempest, m)
             node_features (np.ndarray): 2D float32 array with shape [num_nodes, feature_dim].
 
         Raises:
+            ValueError: If a node ID is negative or above the highest ID in the graph.
             RuntimeError: If node_ids is not 1D, node_features is not 2D,
                 or row count does not match number of node IDs.
         )",
@@ -395,6 +397,10 @@ PYBIND11_MODULE(_tempest, m)
                 - lengths: uint64 array, shape [num_walks]; valid entries in each row.
                 - edge_features: float32 array, shape [num_walks, max_walk_len - 1, feature_dim],
                   or None if the graph has no edge features.
+
+            Raises:
+                ValueError: If a bias is unknown, or needs an option that was not enabled
+                    in the constructor.
             )",
             py::arg("max_walk_len"),
             py::arg("walk_bias"),
@@ -501,6 +507,10 @@ PYBIND11_MODULE(_tempest, m)
                 - lengths: uint64 array, shape [num_walks]; valid entries in each row.
                 - edge_features: float32 array, shape [num_walks, max_walk_len - 1, feature_dim],
                   or None if the graph has no edge features.
+
+            Raises:
+                ValueError: If a bias is unknown, or needs an option that was not enabled
+                    in the constructor.
             )",
             py::arg("max_walk_len"),
             py::arg("walk_bias"),
@@ -643,6 +653,10 @@ PYBIND11_MODULE(_tempest, m)
                 - lengths: uint64 array, shape [num_walks]; valid entries in each row.
                 - edge_features: float32 array, shape [num_walks, max_walk_len - 1, feature_dim],
                   or None if the graph has no edge features.
+
+            Raises:
+                ValueError: If a bias is unknown, or needs an option that was not enabled
+                    in the constructor.
             )",
             py::arg("seed_nodes"),
             py::arg("max_walk_len"),
@@ -750,6 +764,10 @@ PYBIND11_MODULE(_tempest, m)
                 - lengths: uint64 array, shape [num_walks]; valid entries in each row.
                 - edge_features: float32 array, shape [num_walks, max_walk_len - 1, feature_dim],
                   or None if the graph has no edge features.
+
+            Raises:
+                ValueError: If a bias is unknown, or needs an option that was not enabled
+                    in the constructor.
             )",
             py::arg("max_walk_len"),
             py::arg("walk_bias"),

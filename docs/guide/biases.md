@@ -58,11 +58,8 @@ walks = graph.get_random_walks_and_times_for_all_nodes(
 
 A larger value gives a stronger preference for nearby edges.
 
-:::{warning}
-If you forget `enable_weight_computation=True`, `"ExponentialWeight"` does **not** raise an
-error. Every walk comes back empty. The same happens with `"TemporalNode2Vec"` without
-`enable_temporal_node2vec=True`. If all your `lengths` are 0, check this first.
-:::
+Sampling with `"ExponentialWeight"` raises a `ValueError` if the graph was created without
+`enable_weight_computation=True`.
 
 ## TemporalNode2Vec
 

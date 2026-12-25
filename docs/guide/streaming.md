@@ -61,8 +61,8 @@ they start from both ends.
 - Use larger batches where you can. Indexes are rebuilt after every batch, so adding edges one
   at a time is slow.
 - Pass NumPy arrays (`int32` nodes, `int64` timestamps) rather than Python lists.
-- Node ids must be non-negative. They are **not checked**, and a negative id can crash the
-  Python process.
+- Node ids must be non-negative. A batch with a negative id raises a `ValueError` and adds
+  nothing.
 - Keep ids compact. Some storage grows with the largest id, not the number of nodes.
 - {py:meth}`~tempest.Tempest.clear` empties the graph and
   {py:meth}`~tempest.Tempest.get_memory_used` reports its size in bytes.

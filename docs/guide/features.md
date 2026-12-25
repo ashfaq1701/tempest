@@ -66,7 +66,5 @@ print(graph.get_node_features())
 
 Row `i` holds the features of node `i`. Nodes you have not set are zero.
 
-:::{warning}
-Add edges **before** node features. An id above the highest node id in the graph is not
-checked and can crash the Python process.
-:::
+Add edges **before** node features. An id above the highest node id in the graph raises a
+`ValueError`.

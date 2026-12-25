@@ -138,7 +138,7 @@ libraries that the wheel links against:
 ### CPU-only — source build
 
 Machines without a GPU (or without a driver) should build from
-source, inside an activated virtual environment:
+source:
 
 ```sh
 CMAKE_ARGS="-DHAS_CUDA=OFF" pip install git+https://github.com/ashfaq1701/tempest.git
