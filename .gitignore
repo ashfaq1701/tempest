@@ -12,3 +12,7 @@ venv/
 *.egg-info
 
 access_token
+
+# Generated docs
+docs/_build/
+docs/api/

@@ -145,8 +145,10 @@ class CMakeBuild(build_ext):
         python_include_dir = os.environ.get('PYTHON_INCLUDE_DIR', '')
         python_library = os.environ.get('PYTHON_LIBRARY', '')
 
-        # Add Python paths to cmake args
+        # Add Python paths to cmake args. CMakeLists.txt uses find_package(Python3),
+        # which ignores PYTHON_EXECUTABLE and would pick the first python3 on PATH.
         cmake_args.append(f'-DPYTHON_EXECUTABLE={python_executable}')
+        cmake_args.append(f'-DPython3_EXECUTABLE={python_executable}')
 
         if python_include_dir:
             cmake_args.append(f'-DPYTHON_INCLUDE_DIR={python_include_dir}')

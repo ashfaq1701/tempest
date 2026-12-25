@@ -4,6 +4,7 @@
 #include <cstring>
 #include <set>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "tempest_cpu.cuh"
@@ -1161,10 +1162,54 @@ tempest::get_random_walks_and_times_cuda(
 
 #endif
 
+namespace {
+
+// Node ids index the CSR arrays directly, so a negative one writes out of bounds.
+void require_non_negative_node_ids(
+    const int* sources, const int* targets, const size_t n) {
+    int min_id = 0;
+    #pragma omp parallel for reduction(min:min_id)
+    for (size_t i = 0; i < n; ++i) {
+        min_id = std::min(min_id, std::min(sources[i], targets[i]));
+    }
+    if (min_id < 0) {
+        throw std::invalid_argument(
+            "Node ids must be non-negative, got " + std::to_string(min_id));
+    }
+}
+
+// Without the tables these biases read, every walk would come back empty.
+void require_bias_enabled(
+    const TemporalGraphData& data, const RandomPickerType bias) {
+    if (bias == RandomPickerType::ExponentialWeight &&
+        !data.enable_weight_computation) {
+        throw std::invalid_argument(
+            "ExponentialWeight requires enable_weight_computation=True");
+    }
+    if (bias == RandomPickerType::TemporalNode2Vec &&
+        !data.enable_temporal_node2vec) {
+        throw std::invalid_argument(
+            "TemporalNode2Vec requires enable_temporal_node2vec=True");
+    }
+}
+
+void require_biases_enabled(
+    const TemporalGraphData& data,
+    const RandomPickerType* walk_bias,
+    const RandomPickerType* initial_edge_bias) {
+    require_bias_enabled(data, *walk_bias);
+    if (initial_edge_bias) {
+        require_bias_enabled(data, *initial_edge_bias);
+    }
+}
+
+} // namespace
+
 void core::Tempest::add_multiple_edges(
     const int* sources, const int* targets, const int64_t* timestamps,
     const size_t n, const float* edge_features, const size_t feature_dim,
     const size_t block_dim) {
+    require_non_negative_node_ids(sources, targets, n);
 #ifdef HAS_CUDA
     CudaDeviceGuard _g(data_.use_gpu ? cuda_device_id_ : -1);
 #endif
@@ -1200,6 +1245,7 @@ core::Tempest::get_random_walks_and_times_for_all_nodes(
     const KernelLaunchType kernel_launch_type,
     const size_t block_dim,
     const int w_threshold_warp) {
+    require_biases_enabled(data_, walk_bias, initial_edge_bias);
 #ifdef HAS_CUDA
     CudaDeviceGuard _g(data_.use_gpu ? cuda_device_id_ : -1);
     if (data_.use_gpu) {
@@ -1226,6 +1272,7 @@ core::Tempest::get_random_walks_and_times_for_last_batch(
     const KernelLaunchType kernel_launch_type,
     const size_t block_dim,
     const int w_threshold_warp) {
+    require_biases_enabled(data_, walk_bias, initial_edge_bias);
 #ifdef HAS_CUDA
     CudaDeviceGuard _g(data_.use_gpu ? cuda_device_id_ : -1);
     if (data_.use_gpu) {
@@ -1255,6 +1302,7 @@ core::Tempest::get_random_walks_and_times_for_nodes(
     const KernelLaunchType kernel_launch_type,
     const size_t block_dim,
     const int w_threshold_warp) {
+    require_biases_enabled(data_, walk_bias, initial_edge_bias);
 #ifdef HAS_CUDA
     CudaDeviceGuard _g(data_.use_gpu ? cuda_device_id_ : -1);
     if (data_.use_gpu) {
@@ -1283,6 +1331,7 @@ core::Tempest::get_random_walks_and_times(
     const KernelLaunchType kernel_launch_type,
     const size_t block_dim,
     const int w_threshold_warp) {
+    require_biases_enabled(data_, walk_bias, initial_edge_bias);
 #ifdef HAS_CUDA
     CudaDeviceGuard _g(data_.use_gpu ? cuda_device_id_ : -1);
     if (data_.use_gpu) {

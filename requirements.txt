@@ -8,5 +8,10 @@ pybind11
 numpy
 networkx
 pytest
-pdoc3
 pyarrow
+sphinx
+pydata-sphinx-theme
+myst-parser
+sphinx-copybutton
+sphinx-design
+gensim
