@@ -81,7 +81,7 @@ namespace random_pickers {
     // per-node callers pass node_group_begin so the prefix at a node boundary is 0
     // rather than the previous segment's total. smem_weights, when set, redirects
     // weights[i] reads to smem_weights[i - slice_start].
-    HOST DEVICE inline int pick_random_exponential_weights(
+    HOST DEVICE inline int pick_random_cumulative_weights(
         const double* weights,
         const size_t weights_size,
         const size_t group_start,
@@ -169,7 +169,7 @@ namespace random_pickers {
             random_picker != RandomPickerType::TemporalNode2Vec) {
             return -1;
         }
-        return pick_random_exponential_weights(
+        return pick_random_cumulative_weights(
             weights, weights_size, group_start, group_end, random_number,
             slice_start, smem_weights);
     }

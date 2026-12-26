@@ -143,7 +143,7 @@ TEST(WeightPickerPiecewiseCDFTest, SliceStartFixAtNodeBoundary)
     for (int i = 0; i < num_samples; i++)
     {
         const double r = dist(rng);
-        const int picked = random_pickers::pick_random_exponential_weights(
+        const int picked = random_pickers::pick_random_cumulative_weights(
             weights.data(), weights.size(),
             node_b_begin, node_b_end, r,
             /*slice_start=*/node_b_begin);
@@ -167,7 +167,7 @@ TEST(WeightPickerPiecewiseCDFTest, SliceStartFixAtNodeBoundary)
     for (int i = 0; i < num_samples; i++)
     {
         const double r = dist(rng_buggy);
-        const int picked = random_pickers::pick_random_exponential_weights(
+        const int picked = random_pickers::pick_random_cumulative_weights(
             weights.data(), weights.size(),
             node_b_begin, node_b_end, r);
         if (picked == static_cast<int>(node_b_end - 1)) ++degenerate_hits;

@@ -219,7 +219,7 @@ __global__ void pick_weighted_random_number_cuda_kernel(
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
     if (idx == 0) {
-        *result = random_pickers::pick_random_exponential_weights(
+        *result = random_pickers::pick_random_cumulative_weights(
             weights,
             weights_size,
             group_start,
@@ -256,7 +256,7 @@ int WeightBasedRandomPicker::pick_random(const double* weights, const size_t wei
     else
     #endif
     {
-        result = random_pickers::pick_random_exponential_weights(
+        result = random_pickers::pick_random_cumulative_weights(
             const_cast<double*>(weights),
             weights_size,
             group_start,
@@ -291,7 +291,7 @@ int WeightBasedRandomPicker::pick_random_with_provided_number(const double* weig
     else
     #endif
     {
-        result = random_pickers::pick_random_exponential_weights(
+        result = random_pickers::pick_random_cumulative_weights(
             const_cast<double*>(weights),
             weights_size,
             group_start,

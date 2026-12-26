@@ -1217,7 +1217,7 @@ PYBIND11_MODULE(_tempest, m)
                 return WeightBasedRandomPicker(use_gpu);
             }),
             R"(
-            Initialize weight-based exponential time decay random picker.
+            Initialize a picker that samples from the weights you pass in.
 
             Args:
                 use_gpu (bool): Should use GPU or not.
@@ -1230,10 +1230,12 @@ PYBIND11_MODULE(_tempest, m)
                 return picker.pick_random(cumulative_weights, group_start, group_end);
             },
             R"(
-            Pick random index with exponential weight-based probability using cumulative weights.
+            Pick an index in [group_start, group_end) with probability proportional to its weight.
+
+            The weights can follow any distribution. Pass their running totals, not the weights themselves.
 
             Args:
-                cumulative_weights (List[float]): List of cumulative weights
+                cumulative_weights (List[float]): Running totals of the weights, in non-decreasing order
                 group_start (int): Start index inclusive
                 group_end (int): End index exclusive
 
